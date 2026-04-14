@@ -5,184 +5,175 @@ import { GripVertical } from 'lucide-react';
 import { Card, CardContent } from './ui/card';
 
 export const WallVisual = ({ wall, previousWall }) => {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: wall.uniqueId });
+  const containerRef = React.useRef(null);
+  const [containerW, setContainerW] = React.useState(220);
 
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id: wall.uniqueId });
 
-  const width = parseFloat(wall.width) || 0;
-  const height = parseFloat(wall.height) || 0;
+  const style = { transform: CSS.Transform.toString(transform), transition };
 
-  // Calculate proportional dimensions for display
-  const maxDisplayWidth = 280;
-  const maxDisplayHeight = 200;
-  
-  let displayWidth = width;
-  let displayHeight = height;
-  
-  if (width > 0 && height > 0) {
-    const scale = Math.min(maxDisplayWidth / width, maxDisplayHeight / height, 1);
-    displayWidth = width * scale;
-    displayHeight = height * scale;
+  React.useEffect(() => {
+    if (!containerRef.current) return;
+    const ro = new ResizeObserver(([e]) => setContainerW(Math.max(e.contentRect.width - 32, 60)));
+    ro.observe(containerRef.current);
+    return () => ro.disconnect();
+  }, []);
+
+  const wallW = parseFloat(wall.width) || 0;
+  const wallH = parseFloat(wall.height) || 0;
+
+  // ── Scale ──────────────────────────────────────────────────────────────────
+  const MAX_H = 160;
+  let scale = 0, dispW = 0, dispH = 0;
+  if (wallW > 0 && wallH > 0) {
+    scale = Math.min(containerW / wallW, MAX_H / wallH, 1);
+    dispW = wallW * scale;
+    dispH = wallH * scale;
   }
 
-  const scale = width > 0 ? displayWidth / width : 0;
+  // ── Connection alignment ───────────────────────────────────────────────────
+  // Calcula offset vertical para alinhar parede atual em relação à anterior
+  const prevH = previousWall ? (parseFloat(previousWall.height) || 0) : 0;
+  const prevDispH = prevH * scale;
+  let offsetY = 0; // positivo = empurra para BAIXO
 
-  // Calculate wall offset based on connection type with previous wall
-  let wallOffsetY = 0;
-  let showConnectionIndicator = false;
-  
-  if (previousWall && wall.connectionType) {
-    const prevHeight = parseFloat(previousWall.height) || 0;
-    const currentHeight = parseFloat(wall.height) || 0;
-    
-    // Only show connection if heights are different
-    if (prevHeight > 0 && currentHeight > 0 && prevHeight !== currentHeight) {
-      showConnectionIndicator = true;
-      
-      // Use the same scale for both walls for proper comparison
-      const heightDiff = prevHeight - currentHeight;
-      const displayHeightDiff = heightDiff * scale;
-
-      if (wall.connectionType === 'ceiling') {
-        // Align at top (ceiling), show difference at bottom
-        wallOffsetY = 0;
-      } else if (wall.connectionType === 'floor') {
-        // Align at bottom (floor), show difference at top
-        wallOffsetY = 0;
-      } else if (wall.connectionType === 'custom') {
-        // Custom connection with specific heights
-        const topConnection = parseFloat(wall.customConnectionTop) || 0;
-        wallOffsetY = topConnection * scale;
-      }
+  if (previousWall && prevH > 0 && wallH > 0) {
+    if (wall.connectionType === 'ceiling') {
+      // Alinha pelo teto: ambas as paredes começam no mesmo nível (topo)
+      offsetY = 0;
+    } else if (wall.connectionType === 'floor') {
+      // Alinha pelo piso: base da parede atual alinha com base da anterior
+      // parede menor precisa ser empurrada para baixo
+      offsetY = prevDispH - dispH;
+    } else if (wall.connectionType === 'custom') {
+      // Encontro superior (cm) = quantos cm abaixo do topo da parede anterior
+      const topConn = parseFloat(wall.customConnectionTop) || 0;
+      offsetY = topConn * scale;
     }
+    // Garante que nunca saia para cima do container
+    offsetY = Math.max(0, offsetY);
   }
+
+  // ── Area ──────────────────────────────────────────────────────────────────
+  const doorsArea = (wall.doors || []).reduce((a, d) => a + (parseFloat(d.width) || 0) * (parseFloat(d.height) || 0), 0);
+  const windowsArea = (wall.windows || []).reduce((a, w) => a + (parseFloat(w.width) || 0) * (parseFloat(w.height) || 0), 0);
+  const wallpaperOnDoor = wall.wallpaperOnDoor || false;
+  const wallpaperOnWindow = wall.wallpaperOnWindow || false;
+  const netArea = (wallW * wallH) - (wallpaperOnDoor ? 0 : doorsArea) - (wallpaperOnWindow ? 0 : windowsArea);
 
   return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={isDragging ? 'opacity-50' : ''}
-    >
-      <Card className="border-2 border-primary/30 hover:border-primary/50 transition-colors">
-        <CardContent className="p-4">
-          {/* Header with drag handle */}
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <div
-                {...attributes}
-                {...listeners}
-                className="cursor-grab active:cursor-grabbing p-1 hover:bg-muted rounded transition-colors"
-              >
-                <GripVertical className="w-4 h-4 text-muted-foreground" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-foreground">
-                  {wall.displayName}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  {width} × {height} cm
+    <div ref={setNodeRef} style={style} className={isDragging ? 'opacity-50' : ''}>
+      <Card className="border border-primary/20 hover:border-primary/40 transition-colors shadow-sm">
+        <CardContent className="p-3">
+
+          {/* Header */}
+          <div className="flex items-center gap-2 mb-2">
+            <div {...attributes} {...listeners}
+              className="cursor-grab active:cursor-grabbing p-1 hover:bg-muted rounded flex-shrink-0">
+              <GripVertical className="w-3.5 h-3.5 text-muted-foreground" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-foreground truncate">{wall.displayName}</p>
+              {wallW > 0 && wallH > 0 && (
+                <p className="text-[10px] text-muted-foreground">
+                  {wallW} × {wallH} cm
+                  {netArea > 0 && (
+                    <span className="ml-1 font-medium text-primary">
+                      · {(netArea / 10000).toFixed(2)} m²
+                    </span>
+                  )}
                 </p>
-              </div>
+              )}
             </div>
           </div>
 
-          {/* Wall Visual */}
-          <div className="bg-background rounded border border-border p-4 flex items-center justify-center" style={{ minHeight: '220px' }}>
-            {width > 0 && height > 0 ? (
-              <div className="relative flex items-center justify-center">
-                {/* Wall Rectangle */}
+          {/* Visual container */}
+          <div
+            ref={containerRef}
+            className="bg-muted/30 rounded border border-border overflow-hidden flex items-start justify-center"
+            style={{ width: '100%', height: `${MAX_H + 32}px` }}
+          >
+            {wallW > 0 && wallH > 0 ? (
+              <div className="flex items-start justify-center w-full h-full px-4 pt-4">
                 <div
                   style={{
-                    width: `${displayWidth}px`,
-                    height: `${displayHeight}px`,
-                    marginTop: `${wallOffsetY}px`
+                    width: `${dispW}px`,
+                    height: `${dispH}px`,
+                    marginTop: `${Math.max(0, offsetY)}px`,
+                    flexShrink: 0,
                   }}
-                  className="relative bg-[hsl(var(--wall-bg))] border-2 border-[hsl(var(--wall-border))] rounded"
+                  className="relative bg-blue-100 border-2 border-blue-400 rounded overflow-hidden"
                 >
                   {/* Doors */}
-                  {wall.doors && wall.doors.map((door, doorIndex) => {
-                    const doorWidth = parseFloat(door.width) || 0;
-                    const doorHeight = parseFloat(door.height) || 0;
-                    const doorRightDistance = parseFloat(door.rightDistance) || 0;
-                    
-                    // Calculate from right edge: left = wallWidth - rightDistance - doorWidth
-                    const doorLeftPosition = width - doorRightDistance - doorWidth;
-
-                    return doorWidth > 0 && doorHeight > 0 && doorLeftPosition >= 0 ? (
-                      <div
-                        key={door.id}
-                        style={{
-                          width: `${doorWidth * scale}px`,
-                          height: `${doorHeight * scale}px`,
-                          left: `${doorLeftPosition * scale}px`,
-                          bottom: 0,
-                        }}
-                        className="absolute bg-[hsl(var(--door-bg))] border-2 border-[hsl(var(--door-border))] rounded flex items-center justify-center"
-                        title={`Porta ${doorIndex + 1}`}
-                      >
-                        <span className="text-[10px] font-medium text-[hsl(var(--door-border))]">Porta {doorIndex + 1}</span>
+                  {wall.doors?.map((door, di) => {
+                    const dw = parseFloat(door.width) || 0;
+                    const dh = parseFloat(door.height) || 0;
+                    const dr = parseFloat(door.rightDistance) || 0;
+                    const dleft = wallW - dr - dw;
+                    if (dw <= 0 || dh <= 0) return null;
+                    const isOut = dleft < 0 || dw > wallW || dh > wallH || dr + dw > wallW;
+                    return (
+                      <div key={door.id} style={{
+                        width: `${Math.min(dw * scale, dispW)}px`,
+                        height: `${Math.min(dh * scale, dispH)}px`,
+                        left: `${Math.max(0, dleft * scale)}px`,
+                        bottom: 0,
+                      }}
+                        className={`absolute border-2 rounded flex items-center justify-center overflow-hidden
+                          ${isOut ? 'bg-red-100 border-red-400' : 'bg-orange-100 border-orange-400'}`}
+                        title={`Porta ${di + 1}`}>
+                        <span className="text-[9px] font-medium text-orange-700 leading-tight px-0.5">P{di + 1}</span>
                       </div>
-                    ) : null;
+                    );
                   })}
 
                   {/* Windows */}
-                  {wall.windows && wall.windows.map((window, windowIndex) => {
-                    const windowWidth = parseFloat(window.width) || 0;
-                    const windowHeight = parseFloat(window.height) || 0;
-                    const windowFloorHeight = parseFloat(window.floorHeight) || 0;
-                    const windowRightDistance = parseFloat(window.rightDistance) || 0;
-                    
-                    // Calculate from right edge: left = wallWidth - rightDistance - windowWidth
-                    const windowLeftPosition = width - windowRightDistance - windowWidth;
-
-                    return windowWidth > 0 && windowHeight > 0 && windowLeftPosition >= 0 ? (
-                      <div
-                        key={window.id}
-                        style={{
-                          width: `${windowWidth * scale}px`,
-                          height: `${windowHeight * scale}px`,
-                          left: `${windowLeftPosition * scale}px`,
-                          bottom: `${windowFloorHeight * scale}px`,
-                        }}
-                        className="absolute bg-[hsl(var(--window-bg))] border-2 border-[hsl(var(--window-border))] rounded flex items-center justify-center"
-                        title={`Janela ${windowIndex + 1}`}
-                      >
-                        <span className="text-[10px] font-medium text-[hsl(var(--window-border))]">Janela {windowIndex + 1}</span>
+                  {wall.windows?.map((win, wi) => {
+                    const ww2 = parseFloat(win.width) || 0;
+                    const wh2 = parseFloat(win.height) || 0;
+                    const wf = parseFloat(win.floorHeight) || 0;
+                    const wr = parseFloat(win.rightDistance) || 0;
+                    const wleft = wallW - wr - ww2;
+                    if (ww2 <= 0 || wh2 <= 0) return null;
+                    const isOut = wleft < 0 || ww2 > wallW || wh2 + wf > wallH || wr + ww2 > wallW;
+                    return (
+                      <div key={win.id} style={{
+                        width: `${Math.min(ww2 * scale, dispW)}px`,
+                        height: `${Math.min(wh2 * scale, dispH)}px`,
+                        left: `${Math.max(0, wleft * scale)}px`,
+                        bottom: `${Math.min(wf * scale, dispH - wh2 * scale)}px`,
+                      }}
+                        className={`absolute border-2 rounded flex items-center justify-center overflow-hidden
+                          ${isOut ? 'bg-red-100 border-red-400' : 'bg-cyan-100 border-cyan-400'}`}
+                        title={`Janela ${wi + 1}`}>
+                        <span className="text-[9px] font-medium text-cyan-700 leading-tight px-0.5">J{wi + 1}</span>
                       </div>
-                    ) : null;
+                    );
                   })}
                 </div>
               </div>
             ) : (
-              <div className="text-center py-8">
+              <div className="flex items-center justify-center w-full h-full">
                 <p className="text-xs text-muted-foreground">Defina largura e altura</p>
               </div>
             )}
           </div>
 
-          {/* Additional Info */}
-          <div className="mt-3 space-y-1">
-            {showConnectionIndicator && wall.connectionType && wall.wallNumber > 1 && (
-              <div className="text-xs text-muted-foreground bg-muted px-2 py-1.5 rounded">
+          {/* Footer tags */}
+          <div className="mt-2 space-y-1">
+            {wall.connectionType && !isNaN(prevH) && prevH > 0 && prevH !== wallH && (
+              <div className="text-[10px] text-muted-foreground bg-muted px-2 py-1 rounded">
                 Conexão: {wall.connectionType === 'ceiling' ? 'Pelo teto' : wall.connectionType === 'floor' ? 'Pelo piso' : 'Personalizada'}
               </div>
             )}
-            {wall.wallpaperOnDoorWindow && ((wall.doors && wall.doors.length > 0) || (wall.windows && wall.windows.length > 0)) && (
-              <div className="text-xs text-muted-foreground bg-muted px-2 py-1.5 rounded">
-                ✓ Papel de parede em porta/janela
+            {(wallpaperOnDoor || wallpaperOnWindow) && (
+              <div className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-100">
+                ✓ Papel de parede: {[wallpaperOnDoor && 'porta', wallpaperOnWindow && 'janela'].filter(Boolean).join(' e ')}
               </div>
             )}
           </div>
+
         </CardContent>
       </Card>
     </div>
