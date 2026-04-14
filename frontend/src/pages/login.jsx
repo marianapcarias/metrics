@@ -45,7 +45,7 @@ export default function Login() {
             </svg>
           </div>
          <h4 className="text-xl font-semibold text-center">
-        Sistema Visualizador de Medidas
+        
         </h4>
           <p className="subtitle">
            
