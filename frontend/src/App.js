@@ -61,8 +61,8 @@ export default function App() {
 
       {/* Header */}
       <header className="border-b border-border bg-card">
-        <div className="mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
+        <div className="mx-auto px-4 sm:px-6 py-3 sm:py-4">
+          <div className="flex items-center justify-between gap-2">
             {/* Logo */}
             <div className="flex items-center gap-3">
               <svg viewBox="0 0 219.11 60" className="h-8 w-auto" xmlns="http://www.w3.org/2000/svg">
@@ -81,14 +81,14 @@ export default function App() {
             </div>
 
             {/* Actions */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
 
               {/* ✅ Novo Pedido — AlertDialog melhorado */}
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="outline" className="gap-2 h-9" disabled={!hasData}>
-                    <FilePlus className="w-4 h-4" />
-                    Novo Pedido
+                  <Button variant="outline" className="gap-2 h-9 px-2.5 sm:px-4" disabled={!hasData}>
+                  <FilePlus className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">Novo Pedido</span>
                   </Button>
                 </AlertDialogTrigger>
 
@@ -126,10 +126,10 @@ export default function App() {
 
               {/* Sair */}
               <Button variant="outline"
-                className="gap-2 h-9 border-border text-white hover:bg-destructive hover:text-white hover:border-destructive transition-colors"
-                onClick={logout}>
-                <LogOut className="w-4 h-4" />
-                Sair
+              className="gap-2 h-9 px-2.5 sm:px-4 border-border text-white hover:bg-destructive hover:text-white hover:border-destructive transition-colors"
+              onClick={logout}>
+              <LogOut className="w-4 h-4 shrink-0" />
+               <span className="hidden sm:inline">Sair</span>
               </Button>
             </div>
           </div>

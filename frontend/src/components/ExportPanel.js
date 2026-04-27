@@ -538,7 +538,7 @@ export const ExportPanel = ({ orderData, canExport }) => {
       }`}
     >
       <Download className="w-4 h-4 flex-shrink-0" />
-      {isExporting ? 'Exportando…' : 'Exportar PDF'}
+      <span className="hidden sm:inline">{isExporting ? 'Exportando…' : 'Exportar PDF'}</span>
     </Button>
   );
 };
